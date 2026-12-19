@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10243a">
+  <title>Client Portal | SK Risk Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./portal.css">
+</head>
+<body>
+  <div class="portal-shell" id="portalShell" hidden>
+    <aside class="portal-sidebar" id="portalSidebar">
+      <a class="portal-logo" href="./index.html"><img src="./sk-risk-management-logo.png" alt="SK Risk Management"></a>
+      <nav class="portal-nav" id="portalNav" aria-label="Portal navigation"></nav>
+      <div class="sidebar-user">
+        <strong id="sidebarName">Loading...</strong>
+        <small id="sidebarRole"></small>
+      </div>
+    </aside>
+
+    <main class="portal-main">
+      <header class="portal-topbar">
+        <div class="topbar-actions">
+          <button class="portal-button portal-button-secondary menu-button" id="menuButton" type="button" aria-label="Open menu">Menu</button>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <button class="portal-button portal-button-secondary" id="logoutButton" type="button">Logout</button>
+      </header>
+
+      <div class="portal-content">
+        <div class="notice" id="portalNotice" role="status"></div>
+
+        <section class="view active" id="dashboardView">
+          <div class="view-heading">
+            <div><h2 id="dashboardHeading">Organisation dashboard</h2><p id="dashboardSubheading">Live case status and organisational activity.</p></div>
+            <button class="portal-button portal-button-primary" id="initiateCaseButton" type="button">INITIATE NEW CASE</button>
+          </div>
+          <div class="stats-grid" id="statsGrid"></div>
+          <div class="panel">
+            <div class="panel-header"><h3>Recent case history</h3><button class="link-button" id="viewAllCases" type="button">View all cases</button></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Case ID</th><th>Applicant</th><th>Verification</th><th>Status</th><th>Submitted</th></tr></thead>
+              <tbody id="recentCases"></tbody>
+            </table></div>
+          </div>
+        </section>
+
+        <section class="view" id="casesView">
+          <div class="view-heading"><div><h2>All cases</h2><p>Search and filter cases for your organisation.</p></div></div>
+          <div class="panel">
+            <div class="filters">
+              <input id="caseFilterId" type="search" placeholder="Case ID">
+              <input id="caseFilterName" type="search" placeholder="Applicant name">
+              <select id="caseFilterType"><option value="">Verification type</option><option>Residence Verification</option><option>Office Verification</option><option>Business Verification</option><option>Employment Verification</option><option>Document Verification</option><option>Banking Verification</option><option>Field Investigation</option><option>Other</option></select>
+              <select id="caseFilterStatus"><option value="">Case status</option><option>Draft</option><option>Submitted</option><option>Under Review</option><option>Query Raised</option><option>Accepted</option><option>Assigned</option><option>In Progress</option><option>QC Review</option><option>Completed</option><option>On Hold</option><option>Rejected</option></select>
+              <button class="portal-button portal-button-secondary" id="clearCaseFilters" type="button">Clear</button>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Case ID</th><th>Applicant</th><th>Verification</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+              <tbody id="allCases"></tbody>
+            </table></div>
+          </div>
+        </section>
+
+        <section class="view" id="newCaseView">
+          <div class="view-heading"><div><h2>Initiate new case</h2><p>Complete all required fields and submit the verification request.</p></div></div>
+          <form class="panel case-form" id="caseForm">
+            <div style="padding:18px">
+              <section class="form-section">
+                <h3>Section A: Client details</h3>
+                <div class="form-grid">
+                  <div class="field compact readonly"><label>Organisation name</label><input id="organisationName" type="text" readonly></div>
+                  <div class="field compact readonly"><label>Client user name</label><input id="clientUserName" type="text" readonly></div>
+                  <div class="field compact"><label for="clientReference">Client reference number *</label><input id="clientReference" name="client_reference" type="text" maxlength="80" required></div>
+                  <div class="field compact"><label for="loanApplication">Loan application ID</label><input id="loanApplication" name="loan_application_id" type="text" maxlength="80"></div>
+                  <div class="field compact"><label for="branchName">Branch name</label><input id="branchName" name="branch_name" type="text" maxlength="120"></div>
+                </div>
+              </section>
+              <section class="form-section">
+                <h3>Section B: Applicant details</h3>
+                <div class="form-grid">
+                  <div class="field compact"><label for="applicantName">Applicant full name *</label><input id="applicantName" name="applicant_name" type="text" maxlength="160" required></div>
+                  <div class="field compact"><label for="mobileNumber">Mobile number *</label><input id="mobileNumber" name="mobile_number" type="tel" maxlength="20" required></div>
+                  <div class="field compact"><label for="alternateMobile">Alternate mobile number</label><input id="alternateMobile" name="alternate_mobile" type="tel" maxlength="20"></div>
+                  <div class="field compact"><label for="applicantEmail">Email address</label><input id="applicantEmail" name="email" type="email" maxlength="254"></div>
+                  <div class="field compact"><label for="dateOfBirth">Date of birth</label><input id="dateOfBirth" name="date_of_birth" type="date"></div>
+                </div>
+              </section>
+              <section class="form-section">
+                <h3>Section C: Verification details</h3>
+                <div class="form-grid">
+                  <div class="field compact span-2"><label for="verificationType">Verification type *</label><select id="verificationType" name="verification_type" required><option value="">Select verification type</option><option>Residence Verification</option><option>Office Verification</option><option>Business Verification</option><option>Employment Verification</option><option>Document Verification</option><option>Banking Verification</option><option>Field Investigation</option><option>Other</option></select></div>
+                </div>
+              </section>
+              <section class="form-section">
+                <h3>Section D: Address details</h3>
+                <div class="form-grid">
+                  <div class="field compact"><label for="houseNumber">House / flat number</label><input id="houseNumber" name="house_number" type="text"></div>
+                  <div class="field compact"><label for="buildingName">Building name</label><input id="buildingName" name="building_name" type="text"></div>
+                  <div class="field compact"><label for="street">Street</label><input id="street" name="street" type="text"></div>
+                  <div class="field compact"><label for="area">Area</label><input id="area" name="area" type="text"></div>
+                  <div class="field compact"><label for="city">City</label><input id="city" name="city" type="text"></div>
+                  <div class="field compact"><label for="state">State</label><input id="state" name="state" type="text"></div>
+                  <div class="field compact"><label for="pincode">Pincode</label><input id="pincode" name="pincode" type="text" maxlength="10"></div>
+                  <div class="field compact"><label for="landmark">Landmark</label><input id="landmark" name="landmark" type="text"></div>
+                  <div class="field compact span-3"><label for="completeAddress">Complete address</label><textarea id="completeAddress" name="complete_address"></textarea></div>
+                </div>
+              </section>
+              <section class="form-section">
+                <h3>Section E: Case instructions</h3>
+                <div class="form-grid">
+                  <div class="field compact"><label for="priority">Priority</label><select id="priority" name="priority"><option>Normal</option><option>Urgent</option></select></div>
+                  <div class="field compact"><label for="visitTime">Preferred visit time</label><input id="visitTime" name="preferred_visit_time" type="text" maxlength="120"></div>
+                  <div class="field compact span-3"><label for="instructions">Verification instructions</label><textarea id="instructions" name="verification_instructions"></textarea></div>
+                  <div class="field compact span-3"><label for="remarks">Special remarks</label><textarea id="remarks" name="special_remarks"></textarea></div>
+                </div>
+              </section>
+              <section class="form-section">
+                <h3>Section F: Document upload</h3>
+                <div class="form-grid">
+                  <div class="field compact"><label for="identityFiles">Identity documents</label><input id="identityFiles" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></div>
+                  <div class="field compact"><label for="addressFiles">Address proof</label><input id="addressFiles" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></div>
+                  <div class="field compact"><label for="businessFiles">Business documents</label><input id="businessFiles" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></div>
+                  <div class="field compact"><label for="applicationFiles">Application documents</label><input id="applicationFiles" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></div>
+                  <div class="field compact"><label for="otherFiles">Other supporting documents</label><input id="otherFiles" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></div>
+                </div>
+              </section>
+              <div class="form-actions">
+                <button class="portal-button portal-button-secondary" id="cancelCase" type="button">Cancel</button>
+                <button class="portal-button portal-button-secondary" id="saveDraft" type="button">Save as draft</button>
+                <button class="portal-button portal-button-primary" id="submitCase" type="submit">Submit case</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <section class="view" id="detailView">
+          <div class="view-heading"><div><h2 id="detailTitle">Case details</h2><p id="detailSubtitle"></p></div><button class="portal-button portal-button-secondary" id="backToCases" type="button">Back to cases</button></div>
+          <div class="detail-grid" id="detailGrid"></div>
+          <div class="panel" style="margin-top:16px"><div class="panel-header"><h3>Status timeline</h3></div><div class="timeline" id="statusTimeline"></div></div>
+        </section>
+
+        <section class="view" id="reportsView">
+          <div class="view-heading"><div><h2>Verification reports</h2><p id="reportsSubheading">Approved reports available to your organisation.</p></div></div>
+          <div class="panel">
+            <div class="table-wrap"><table>
+              <thead><tr><th>Case ID</th><th>Outcome</th><th>Approval date</th><th>Status</th><th></th></tr></thead>
+              <tbody id="reportsTable"></tbody>
+            </table></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+  <script src="./portal.js"></script>
+</body>
+</html>
