@@ -8,6 +8,8 @@ This project preserves the existing static public website and adds a Supabase-ba
 - `client-login.html` and `auth.js`: Supabase authentication
 - `portal.html` and `portal.js`: client/admin/investigator portal shell
 - `portal.css`: shared portal styles
+- `festival-themes.js`: Asia/Kolkata public header theme resolver and calendar presets
+- `supabase/migrations/202612310001_festival_themes.sql`: festival calendar, Super Admin policies, and decoration storage
 - `supabase/migrations/202612060001_portal.sql`: complete portal schema and RLS policies
 - `supabase/functions/admin-create-user/index.ts`: secure server-side account creation
 - `config.js`: browser-safe Supabase URL and publishable key
@@ -30,6 +32,14 @@ supabase secrets set SUPABASE_ANON_KEY=<publishable-or-anon-key>
 ```
 
 Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for deployed Edge Functions. Do not add or expose the service-role key in frontend files or `config.js`.
+
+## Festival themes
+
+After the portal schema is installed, run `supabase/migrations/202612310001_festival_themes.sql` in the Supabase SQL Editor. It creates the public-read festival calendar, Super Admin-only management policies, theme pause setting, and public decoration bucket. The public site calculates New Year automatically in Asia/Kolkata; the January 1 theme expires at 12:00 AM IST on January 8.
+
+Other festivals are administrator-maintained calendar entries so lunar and regional dates can be entered from a verified calendar for each year. Sign in as a Super Admin, open **Festival Themes**, select a festival, and enter its verified activation and exclusive expiry dates. The default duration is seven calendar days. Higher-priority entries win overlaps, and an overridden entry does not reactivate after the overriding event begins. Visitors need no account; the calendar is read-only to them. Reduced-motion preferences disable the decorative animations.
+
+Run the focused calendar checks with `node --test test/festival-themes.test.js`.
 
 ## Initial super administrator
 

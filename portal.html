@@ -24,7 +24,7 @@
     <main class="portal-main">
       <header class="portal-topbar">
         <div class="topbar-actions">
-          <button class="portal-button portal-button-secondary menu-button" id="menuButton" type="button" aria-label="Open menu">Menu</button>
+          <button class="portal-button portal-button-secondary menu-button" id="menuButton" type="button" aria-label="Open menu" aria-controls="portalSidebar" aria-expanded="false">Menu</button>
           <h1 id="pageTitle">Dashboard</h1>
         </div>
         <button class="portal-button portal-button-secondary" id="logoutButton" type="button">Logout</button>
@@ -152,12 +152,58 @@
             </table></div>
           </div>
         </section>
+
+        <section class="view" id="festivalThemesView">
+          <div class="view-heading">
+            <div><h2>Festival theme management</h2><p>Maintain verified annual festival dates. Themes are resolved in Asia/Kolkata and expire at midnight after their configured duration.</p></div>
+            <button class="portal-button portal-button-secondary" id="festivalPauseButton" type="button">Pause festival themes</button>
+          </div>
+          <div class="panel festival-status-panel">
+            <strong>Currently active theme</strong>
+            <span id="festivalActiveStatus">Loading calendar...</span>
+            <button class="portal-button portal-button-secondary" id="restoreDefaultTheme" type="button">Restore default theme</button>
+          </div>
+          <div class="panel festival-admin-panel">
+            <div class="panel-header"><h3 id="festivalFormHeading">Add a festival</h3><button class="link-button" id="festivalCancelEdit" type="button" hidden>Cancel edit</button></div>
+            <form id="festivalForm" class="festival-form">
+              <input id="festivalRecordId" type="hidden">
+              <div class="form-grid">
+                <div class="field compact"><label for="festivalPreset">Festival</label><select id="festivalPreset"></select></div>
+                <div class="field compact"><label for="festivalName">Festival name *</label><input id="festivalName" type="text" maxlength="100" required></div>
+                <div class="field compact"><label for="festivalStartDate">Activation date (IST) *</label><input id="festivalStartDate" type="date" required></div>
+                <div class="field compact"><label for="festivalEndDate">Expiry date (IST, exclusive) *</label><input id="festivalEndDate" type="date" required></div>
+                <div class="field compact"><label for="festivalDuration">Duration (calendar days)</label><input id="festivalDuration" type="number" min="1" max="60" value="7" required></div>
+                <div class="field compact"><label for="festivalPriority">Priority (higher wins)</label><input id="festivalPriority" type="number" min="0" max="1000" value="0" required></div>
+                <div class="field compact"><label for="festivalGreeting">Header greeting</label><input id="festivalGreeting" type="text" maxlength="120"></div>
+                <div class="field compact"><label for="festivalDecoration">Header decoration</label><select id="festivalDecoration"><option value="sparks">Golden sparkles</option><option value="kites">Kites</option><option value="tricolor">Tricolor</option><option value="flowers">Flowers</option><option value="mango">Mango leaves</option><option value="crescent">Crescent and stars</option><option value="colors">Festive colors</option><option value="diyas">Diyas</option><option value="snowflakes">Snowflakes</option></select></div>
+                <div class="field compact"><label for="festivalAnimation">Animation</label><select id="festivalAnimation"><option value="none">None</option><option value="gentle">Gentle</option><option value="sparkles">Sparkles</option><option value="fireworks">Fireworks</option></select></div>
+                <div class="field compact"><label for="festivalDecorationFile">Optional header decoration (PNG, JPG, WebP; max 2 MB)</label><input id="festivalDecorationFile" type="file" accept="image/png,image/jpeg,image/webp"></div>
+                <label class="check-label festival-enabled"><input id="festivalEnabled" type="checkbox" checked> Enable this festival theme</label>
+              </div>
+              <div class="festival-preview" id="festivalPreview" aria-live="polite"><strong>Theme preview</strong><span></span></div>
+              <p class="festival-date-note">For lunar and regional festivals, enter the verified date for this specific year and region. Expiry is exclusive: a seven-day theme beginning January 1 ends January 8 at 12:00 AM IST.</p>
+              <div class="form-actions">
+                <button class="portal-button portal-button-secondary" id="festivalPreviewButton" type="button">Preview theme</button>
+                <button class="portal-button portal-button-secondary" id="festivalResetForm" type="button">Clear form</button>
+                <button class="portal-button portal-button-primary" id="festivalSaveButton" type="submit">Save festival</button>
+              </div>
+            </form>
+          </div>
+          <div class="panel festival-admin-panel">
+            <div class="panel-header"><h3>Upcoming and active festivals</h3><button class="link-button" id="refreshFestivalCalendar" type="button">Refresh</button></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Festival</th><th>Starts (IST)</th><th>Expires (IST)</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="festivalCalendarRows"></tbody>
+            </table></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
 
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+  <script src="./festival-themes.js"></script>
   <script src="./portal.js"></script>
 </body>
 </html>

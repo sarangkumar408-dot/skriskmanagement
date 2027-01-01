@@ -9,6 +9,9 @@
   var organisationCount = 0;
   var activeOrganisationCount = 0;
   var activeCaseAction = "Submitted";
+  var festivalRecords = [];
+  var festivalPaused = false;
+  var editingFestival = null;
 
   var clientNav = [
     ["dashboard","Dashboard"],["newCase","Initiate New Case"],["cases","All Cases"],
@@ -47,13 +50,16 @@
     document.querySelectorAll(".view").forEach(function (view) { view.classList.remove("active"); });
     var view = document.getElementById(viewName === "newCase" ? "newCaseView" :
       viewName === "cases" || viewName === "completed" ? "casesView" :
-      viewName === "reports" ? "reportsView" : "dashboardView");
+      viewName === "reports" ? "reportsView" :
+      viewName === "festivalThemes" ? "festivalThemesView" : "dashboardView");
     if (view) view.classList.add("active");
-    document.getElementById("pageTitle").textContent = viewName === "newCase" ? "Initiate New Case" : viewName === "cases" ? "All Cases" : "Dashboard";
+    document.getElementById("pageTitle").textContent = viewName === "newCase" ? "Initiate New Case" :
+      viewName === "cases" ? "All Cases" : viewName === "festivalThemes" ? "Festival Themes" : "Dashboard";
     document.querySelectorAll(".portal-nav button").forEach(function (button) { button.classList.remove("active"); });
     var active = document.querySelector('[data-view="' + viewName + '"]');
     if (active) active.classList.add("active");
     document.getElementById("portalSidebar").classList.remove("open");
+    document.getElementById("menuButton").setAttribute("aria-expanded", "false");
     if (viewName === "completed") {
       document.getElementById("caseFilterStatus").value = "Completed";
       filterCases();
@@ -63,7 +69,7 @@
   function renderNav() {
     var role = profile.role;
     var items = role === "super_admin" ?
-      [["dashboard","Dashboard"],["organisations","Client Organisations"],["users","Client User Management"],["cases","Case Management"],["investigators","Investigators"],["reports","Verification Reports"],["billing","Billing"],["mis","MIS Reports"],["logout","Logout"]] :
+      [["dashboard","Dashboard"],["organisations","Client Organisations"],["users","Client User Management"],["cases","Case Management"],["investigators","Investigators"],["reports","Verification Reports"],["billing","Billing"],["mis","MIS Reports"],["festivalThemes","Festival Themes"],["logout","Logout"]] :
       role === "field_investigator" ?
       [["dashboard","Dashboard"],["cases","Assigned Cases"],["updates","Submit Investigation"],["profile","My Profile"],["logout","Logout"]] :
       clientNav;
@@ -82,6 +88,14 @@
         if (button.dataset.view === "reports") {
           showView("reports");
           loadReports();
+          return;
+        }
+        if (button.dataset.view === "festivalThemes") {
+          showView("festivalThemes");
+          loadFestivalAdmin().catch(function (error) {
+            console.error(error);
+            showNotice(error.message || "The festival calendar could not be loaded.", "error");
+          });
           return;
         }
         if (button.dataset.view === "profile" || button.dataset.view === "notifications") {
@@ -267,6 +281,297 @@
     return Promise.all(uploads);
   }
 
+  function festivalApi() {
+    var api = window.SK && window.SK.FestivalThemes;
+    if (!api) throw new Error("Festival theme support is not available.");
+    return api;
+  }
+
+  function dateParts(value) {
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+    if (!match) throw new Error("Enter a valid festival date.");
+    return { year:Number(match[1]), month:Number(match[2]), day:Number(match[3]) };
+  }
+
+  function dateAtISTMidnight(value) {
+    var parts = dateParts(value);
+    var date = festivalApi().istMidnight(parts.year, parts.month, parts.day);
+    if (festivalApi().dateString(date) !== value) throw new Error("Enter a valid festival date.");
+    return date.toISOString();
+  }
+
+  function addDaysToDateInput(value, days) {
+    var parts = dateParts(value);
+    return festivalApi().dateString(festivalApi().istMidnight(parts.year, parts.month, parts.day + days));
+  }
+
+  function durationBetweenDates(start, end) {
+    var startParts = dateParts(start);
+    var endParts = dateParts(end);
+    return Math.round((Date.UTC(endParts.year, endParts.month - 1, endParts.day) -
+      Date.UTC(startParts.year, startParts.month - 1, startParts.day)) / 86400000);
+  }
+
+  function populateFestivalPresets() {
+    var select = document.getElementById("festivalPreset");
+    if (select.options.length) return;
+    festivalApi().presets.forEach(function (preset) {
+      var option = document.createElement("option");
+      option.value = preset.slug;
+      option.textContent = preset.name;
+      select.appendChild(option);
+    });
+    select.value = "custom";
+  }
+
+  function setFestivalDatesFromDuration() {
+    var start = document.getElementById("festivalStartDate").value;
+    var days = Number(document.getElementById("festivalDuration").value);
+    if (!start || !Number.isInteger(days) || days < 1 || days > 60) return;
+    document.getElementById("festivalEndDate").value = addDaysToDateInput(start, days);
+  }
+
+  function resetFestivalForm() {
+    var form = document.getElementById("festivalForm");
+    form.reset();
+    editingFestival = null;
+    document.getElementById("festivalRecordId").value = "";
+    document.getElementById("festivalFormHeading").textContent = "Add a festival";
+    document.getElementById("festivalSaveButton").textContent = "Save festival";
+    document.getElementById("festivalCancelEdit").hidden = true;
+    document.getElementById("festivalPreset").value = "custom";
+    document.getElementById("festivalStartDate").value = festivalApi().dateString(new Date());
+    document.getElementById("festivalDuration").value = String(festivalApi().defaultDurationDays);
+    setFestivalDatesFromDuration();
+    updateFestivalPreview();
+  }
+
+  function formatFestivalDate(value) {
+    var date = new Date(value);
+    return isNaN(date.getTime()) ? "-" : new Intl.DateTimeFormat("en-IN", {
+      timeZone:"Asia/Kolkata", day:"2-digit", month:"short", year:"numeric"
+    }).format(date);
+  }
+
+  function renderFestivalCalendar() {
+    var body = document.getElementById("festivalCalendarRows");
+    var now = new Date();
+    var active = festivalApi().resolveActiveFestival(now, festivalRecords, festivalPaused);
+    var activeStatus = document.getElementById("festivalActiveStatus");
+    activeStatus.textContent = festivalPaused ? "Automatic festival themes are paused; the corporate theme is active." :
+      active ? active.greeting + " — " + active.name : "No festival theme is active; the corporate theme is active.";
+    document.getElementById("festivalPauseButton").textContent = festivalPaused ? "Resume festival calendar" : "Pause festival themes";
+    var rows = festivalRecords.filter(function (record) {
+      return new Date(record.active_until) > now;
+    });
+    if (!rows.length) {
+      body.innerHTML = '<tr class="empty-row"><td colspan="6">No upcoming festivals are configured. Add verified dates for the next festival calendar.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (record) {
+      var withinPeriod = new Date(record.active_from) <= now && now < new Date(record.active_until);
+      var isWinner = active && active.id === "calendar:" + record.id;
+      var status = !record.enabled ? "Disabled" : festivalPaused && withinPeriod ? "Paused" :
+        isWinner ? "Active" : withinPeriod ? "Overridden by priority" : "Upcoming";
+      return "<tr><td>" + escapeHtml(record.name) + "</td><td>" + escapeHtml(formatFestivalDate(record.active_from)) +
+        "</td><td>" + escapeHtml(formatFestivalDate(record.active_until)) + "</td><td>" + escapeHtml(record.priority) +
+        "</td><td>" + escapeHtml(status) + '</td><td><div class="festival-row-actions">' +
+        '<button class="link-button" type="button" data-festival-action="edit" data-festival-id="' + escapeHtml(record.id) + '">Edit</button>' +
+        '<button class="link-button" type="button" data-festival-action="' + (record.enabled ? "disable" : "enable") + '" data-festival-id="' + escapeHtml(record.id) + '">' + (record.enabled ? "Disable" : "Enable") + "</button>" +
+        (record.enabled ? '<button class="link-button" type="button" data-festival-action="activate" data-festival-id="' + escapeHtml(record.id) + '">Activate now</button>' : "") +
+        "</div></td></tr>";
+    }).join("");
+    body.querySelectorAll("[data-festival-action]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        handleFestivalAction(button.dataset.festivalAction, button.dataset.festivalId).catch(function (error) {
+          console.error(error);
+          showNotice(error.message || "The festival action could not be completed.", "error");
+        });
+      });
+    });
+  }
+
+  function loadFestivalAdmin() {
+    if (!profile || profile.role !== "super_admin") return Promise.reject(new Error("Festival settings are restricted to Super Admins."));
+    populateFestivalPresets();
+    return Promise.all([
+      client.from("festival_calendar").select("*").order("active_from", { ascending:true }),
+      client.from("festival_settings").select("theme_paused").eq("id", 1).maybeSingle()
+    ]).then(function (results) {
+      if (results[0].error) throw results[0].error;
+      if (results[1].error) throw results[1].error;
+      festivalRecords = results[0].data || [];
+      festivalPaused = Boolean(results[1].data && results[1].data.theme_paused);
+      renderFestivalCalendar();
+    });
+  }
+
+  function updateFestivalPreview() {
+    var preview = document.getElementById("festivalPreview");
+    if (!preview) return;
+    var preset = festivalApi().getPreset(document.getElementById("festivalPreset").value);
+    var greeting = document.getElementById("festivalGreeting").value.trim() ||
+      document.getElementById("festivalName").value.trim() || "Festival greeting";
+    preview.style.setProperty("--festival-preview-accent", preset.colors.accent1);
+    preview.style.setProperty("--festival-preview-border", preset.colors.headerBorder);
+    preview.style.setProperty("--festival-preview-bg", preset.colors.headerBg);
+    preview.querySelector("span").textContent = greeting;
+  }
+
+  function editFestival(record) {
+    editingFestival = record;
+    document.getElementById("festivalRecordId").value = record.id;
+    document.getElementById("festivalPreset").value = festivalApi().presets.some(function (preset) {
+      return preset.slug === record.slug;
+    }) ? record.slug : "custom";
+    document.getElementById("festivalName").value = record.name;
+    document.getElementById("festivalStartDate").value = festivalApi().dateString(new Date(record.active_from));
+    document.getElementById("festivalEndDate").value = festivalApi().dateString(new Date(record.active_until));
+    document.getElementById("festivalDuration").value = String(record.duration_days || festivalApi().defaultDurationDays);
+    document.getElementById("festivalPriority").value = String(record.priority || 0);
+    document.getElementById("festivalGreeting").value = record.greeting || "";
+    document.getElementById("festivalDecoration").value = record.decoration || "sparks";
+    document.getElementById("festivalAnimation").value = record.animation || "none";
+    document.getElementById("festivalEnabled").checked = Boolean(record.enabled);
+    document.getElementById("festivalFormHeading").textContent = "Edit " + record.name;
+    document.getElementById("festivalSaveButton").textContent = "Update festival";
+    document.getElementById("festivalCancelEdit").hidden = false;
+    document.getElementById("festivalDecorationFile").value = "";
+    updateFestivalPreview();
+    document.getElementById("festivalForm").scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+
+  function uploadFestivalDecoration(file, slug) {
+    if (!file) return Promise.resolve("");
+    if (["image/png","image/jpeg","image/webp"].indexOf(file.type) < 0 || file.size > 2 * 1024 * 1024) {
+      return Promise.reject(new Error("Choose a PNG, JPG or WebP image no larger than 2 MB."));
+    }
+    var safeSlug = slug.replace(/[^a-z0-9-]/g, "-");
+    var path = safeSlug + "/" + Date.now() + "-" + Math.random().toString(36).slice(2) + "." +
+      (file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg");
+    return client.storage.from("festival-decorations").upload(path, file, {
+      cacheControl:"3600", upsert:false, contentType:file.type
+    }).then(function (result) {
+      if (result.error) throw result.error;
+      return client.storage.from("festival-decorations").getPublicUrl(result.data.path).data.publicUrl;
+    });
+  }
+
+  function saveFestival(event) {
+    event.preventDefault();
+    if (!profile || profile.role !== "super_admin") {
+      showNotice("Festival settings are restricted to Super Admins.", "error");
+      return;
+    }
+    var startDate = document.getElementById("festivalStartDate").value;
+    var endDate = document.getElementById("festivalEndDate").value;
+    var duration = Number(document.getElementById("festivalDuration").value);
+    var priority = Number(document.getElementById("festivalPriority").value);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 60 ||
+        !Number.isInteger(priority) || priority < 0 || priority > 1000 ||
+        durationBetweenDates(startDate, endDate) !== duration) {
+      showNotice("Set a valid duration, priority and expiry date later than the activation date.", "error");
+      return;
+    }
+    var selectedSlug = document.getElementById("festivalPreset").value;
+    var name = document.getElementById("festivalName").value.trim();
+    var slug = selectedSlug !== "custom" ? selectedSlug :
+      editingFestival && editingFestival.slug === "custom" ? editingFestival.slug :
+      name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+    if (!name || !slug) {
+      showNotice("Enter a festival name and a valid date.", "error");
+      return;
+    }
+    var preset = festivalApi().getPreset(selectedSlug);
+    var file = document.getElementById("festivalDecorationFile").files[0];
+    var festivalDate = dateParts(startDate);
+    var saveButton = document.getElementById("festivalSaveButton");
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
+    uploadFestivalDecoration(file, slug).then(function (uploadedUrl) {
+      var oldTheme = editingFestival && editingFestival.theme_config ? editingFestival.theme_config : {};
+      var themeConfig = {
+        colors: preset.colors,
+        decorationUrl: uploadedUrl || oldTheme.decorationUrl || ""
+      };
+      var record = {
+        name:name,
+        slug:slug,
+        festival_type:selectedSlug === "custom" ? "custom" :
+          ["new-year","sankranti","republic-day","independence-day","christmas","good-friday","easter"].indexOf(selectedSlug) >= 0 ? "solar" : "lunar",
+        month:festivalDate.month,
+        day:festivalDate.day,
+        year:festivalDate.year,
+        active_from:dateAtISTMidnight(startDate),
+        active_until:dateAtISTMidnight(endDate),
+        duration_days:duration,
+        priority:priority,
+        enabled:document.getElementById("festivalEnabled").checked,
+        greeting:document.getElementById("festivalGreeting").value.trim(),
+        decoration:document.getElementById("festivalDecoration").value,
+        animation:document.getElementById("festivalAnimation").value,
+        theme_config:themeConfig,
+        updated_at:new Date().toISOString()
+      };
+      var query = editingFestival ?
+        client.from("festival_calendar").update(record).eq("id", editingFestival.id) :
+        client.from("festival_calendar").insert(record);
+      return query.then(function (result) {
+        if (result.error) throw result.error;
+        showNotice("Festival theme saved.", "success");
+        resetFestivalForm();
+        return loadFestivalAdmin();
+      });
+    }).catch(function (error) {
+      console.error(error);
+      showNotice(error.message || "The festival theme could not be saved.", "error");
+    }).finally(function () {
+      saveButton.disabled = false;
+      saveButton.textContent = editingFestival ? "Update festival" : "Save festival";
+    });
+  }
+
+  function handleFestivalAction(action, id) {
+    var record = festivalRecords.find(function (item) { return item.id === id; });
+    if (!record) return Promise.reject(new Error("The selected festival is no longer available."));
+    if (action === "edit") {
+      editFestival(record);
+      return Promise.resolve();
+    }
+    if (action === "activate") {
+      var now = new Date();
+      record = Object.assign({}, record, {
+        active_from:now.toISOString(),
+        active_until:new Date(now.getTime() + (Number(record.duration_days) || 7) * 86400000).toISOString()
+      });
+      return client.from("festival_calendar").update({
+        active_from:record.active_from, active_until:record.active_until, enabled:true, updated_at:now.toISOString()
+      }).eq("id",id).then(function (result) {
+        if (result.error) throw result.error;
+        return loadFestivalAdmin();
+      });
+    }
+    if (action === "enable" || action === "disable") {
+      return client.from("festival_calendar").update({
+        enabled:action === "enable", updated_at:new Date().toISOString()
+      }).eq("id",id).then(function (result) {
+        if (result.error) throw result.error;
+        return loadFestivalAdmin();
+      });
+    }
+    return Promise.reject(new Error("Unsupported festival action."));
+  }
+
+  function setFestivalPause(paused) {
+    if (!profile || profile.role !== "super_admin") return Promise.reject(new Error("Festival settings are restricted to Super Admins."));
+    return client.from("festival_settings").update({
+      theme_paused:paused, updated_at:new Date().toISOString(), updated_by:session.user.id
+    }).eq("id",1).then(function (result) {
+      if (result.error) throw result.error;
+      return loadFestivalAdmin();
+    });
+  }
+
   function submitCase(event) {
     if (event) event.preventDefault();
     var form = document.getElementById("caseForm");
@@ -348,7 +653,10 @@
     }
   }
 
-  document.getElementById("menuButton").addEventListener("click", function () { document.getElementById("portalSidebar").classList.toggle("open"); });
+  document.getElementById("menuButton").addEventListener("click", function () {
+    var isOpen = document.getElementById("portalSidebar").classList.toggle("open");
+    this.setAttribute("aria-expanded", String(isOpen));
+  });
   document.getElementById("logoutButton").addEventListener("click", logout);
   document.getElementById("initiateCaseButton").addEventListener("click", function () { showView("newCase"); });
   document.getElementById("viewAllCases").addEventListener("click", function () { showView("cases"); });
@@ -365,6 +673,63 @@
   document.getElementById("clearCaseFilters").addEventListener("click", function () {
     ["caseFilterId","caseFilterName","caseFilterType","caseFilterStatus"].forEach(function (id) { document.getElementById(id).value = ""; });
     filterCases();
+  });
+  document.getElementById("festivalForm").addEventListener("submit", function (event) {
+    try {
+      saveFestival(event);
+    } catch (error) {
+      showNotice(error.message || "Enter valid festival details.", "error");
+    }
+  });
+  document.getElementById("festivalPreset").addEventListener("change", function () {
+    var preset = festivalApi().getPreset(this.value);
+    if (this.value !== "custom" && !editingFestival) {
+      var selectedPreset = festivalApi().presets.find(function (item) { return item.slug === this.value; }, this);
+      if (selectedPreset) document.getElementById("festivalName").value = selectedPreset.name;
+      document.getElementById("festivalGreeting").value = preset.greeting;
+      document.getElementById("festivalPriority").value = String(preset.priority);
+      document.getElementById("festivalDecoration").value = preset.decoration;
+      document.getElementById("festivalAnimation").value = preset.animation;
+    }
+    updateFestivalPreview();
+  });
+  ["festivalName","festivalGreeting"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", updateFestivalPreview);
+  });
+  document.getElementById("festivalStartDate").addEventListener("change", setFestivalDatesFromDuration);
+  document.getElementById("festivalDuration").addEventListener("input", setFestivalDatesFromDuration);
+  document.getElementById("festivalEndDate").addEventListener("change", function () {
+    var start = document.getElementById("festivalStartDate").value;
+    if (!start || !this.value) return;
+    try {
+      var days = durationBetweenDates(start, this.value);
+      if (days > 0 && days <= 60) document.getElementById("festivalDuration").value = String(days);
+    } catch (error) {
+      showNotice(error.message || "Enter valid festival dates.", "error");
+    }
+  });
+  document.getElementById("festivalPreviewButton").addEventListener("click", updateFestivalPreview);
+  document.getElementById("festivalResetForm").addEventListener("click", resetFestivalForm);
+  document.getElementById("festivalCancelEdit").addEventListener("click", resetFestivalForm);
+  document.getElementById("refreshFestivalCalendar").addEventListener("click", function () {
+    loadFestivalAdmin().catch(function (error) {
+      console.error(error);
+      showNotice(error.message || "The festival calendar could not be refreshed.", "error");
+    });
+  });
+  document.getElementById("festivalPauseButton").addEventListener("click", function () {
+    setFestivalPause(!festivalPaused).catch(function (error) {
+      console.error(error);
+      showNotice(error.message || "The festival calendar setting could not be changed.", "error");
+    });
+  });
+  document.getElementById("restoreDefaultTheme").addEventListener("click", function () {
+    setFestivalPause(true).then(function () {
+      showNotice("The corporate default theme has been restored. Resume the calendar to reactivate scheduled festivals.", "success");
+    }).catch(function (error) {
+      console.error(error);
+      showNotice(error.message || "The default theme could not be restored.", "error");
+    });
   });
 
   initialise().catch(function (error) {
