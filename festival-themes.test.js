@@ -54,6 +54,31 @@ test("New Year uses a premium dark and gold preset", () => {
   assert.equal(preset.colors.greetingColor, "#f7dfa3");
 });
 
+test("festival greetings share a consistent banner layout while preserving their message", () => {
+  const holi = themes.formatBannerGreeting({ slug: "holi", name: "Holi", greeting: "Happy Holi" });
+  assert.equal(holi.kicker, "HAPPY");
+  assert.equal(holi.title, "Holi");
+  assert.equal(holi.label, "Happy Holi");
+
+  const sankranti = themes.formatBannerGreeting({
+    slug: "sankranti",
+    name: "Sankranti / Pongal",
+    greeting: "Happy Sankranti & Pongal"
+  });
+  assert.equal(sankranti.kicker, "HAPPY");
+  assert.equal(sankranti.title, "Sankranti & Pongal");
+
+  const newYear = themes.formatBannerGreeting({
+    slug: "new-year",
+    name: "New Year",
+    greeting: "Happy New Year 2027",
+    year: 2027
+  });
+  assert.equal(newYear.kicker, "HAPPY");
+  assert.equal(newYear.title, "NEW YEAR");
+  assert.equal(newYear.year, "2027");
+});
+
 test("the highest-priority overlapping festival wins without reactivating its predecessor", () => {
   const lower = festival("lower", "2027-02-01T00:00:00+05:30", "2027-02-08T00:00:00+05:30", 40);
   const higher = festival("higher", "2027-02-03T00:00:00+05:30", "2027-02-05T00:00:00+05:30", 80);
