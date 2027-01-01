@@ -36,7 +36,7 @@ select
   '2027-01-01 00:00:00+05:30'::timestamptz,
   '2027-01-08 00:00:00+05:30'::timestamptz,
   7, 60, true, 'Happy New Year 2027', 'sparks', 'fireworks',
-  '{"colors":{"accent1":"#c9a45c","accent2":"#1769aa"}}'::jsonb
+  '{"colors":{"headerBg":"#08182d","headerBorder":"#d8bd75","accent1":"#f7dfa3","accent2":"#c9a45c","greetingColor":"#f7dfa3"}}'::jsonb
 where not exists (
   select 1 from public.festival_calendar where slug = 'new-year' and year = 2027
 );

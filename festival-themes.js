@@ -9,7 +9,7 @@
   var DEFAULT_DURATION_DAYS = 7;
   var IST_OFFSET_MS = 330 * 60 * 1000;
   var PRESETS = [
-    { slug: "new-year", name: "New Year", decoration: "sparks", animation: "fireworks", priority: 60, greeting: "Happy New Year {{year}}", colors: { accent1: "#c9a45c", accent2: "#1769aa" } },
+    { slug: "new-year", name: "New Year", decoration: "sparks", animation: "fireworks", priority: 60, greeting: "Happy New Year {{year}}", colors: { headerBg: "#08182d", headerBorder: "#d8bd75", accent1: "#f7dfa3", accent2: "#c9a45c", greetingColor: "#f7dfa3" } },
     { slug: "sankranti", name: "Sankranti / Pongal", decoration: "kites", animation: "gentle", priority: 40, greeting: "Happy Sankranti & Pongal", colors: { accent1: "#f59e0b", accent2: "#ef4444" } },
     { slug: "republic-day", name: "Republic Day", decoration: "tricolor", animation: "gentle", priority: 70, greeting: "Happy Republic Day", colors: { accent1: "#ff9933", accent2: "#138808" } },
     { slug: "maha-shivaratri", name: "Maha Shivaratri", decoration: "flowers", animation: "gentle", priority: 45, greeting: "Maha Shivaratri", colors: { accent1: "#138808", accent2: "#b7791f" } },
@@ -88,11 +88,11 @@
         decoration: row.decoration || preset.decoration,
         animation: row.animation || preset.animation,
         colors: {
-          headerBg: safeColor(colors.headerBg, "#ffffff"),
-          headerBorder: safeColor(colors.headerBorder, "#e4eaf2"),
+          headerBg: safeColor(colors.headerBg, preset.colors.headerBg || "#ffffff"),
+          headerBorder: safeColor(colors.headerBorder, preset.colors.headerBorder || "#e4eaf2"),
           accent1: safeColor(colors.accent1, preset.colors.accent1),
           accent2: safeColor(colors.accent2, preset.colors.accent2),
-          greetingColor: safeColor(colors.greetingColor, "#10243a")
+          greetingColor: safeColor(colors.greetingColor, preset.colors.greetingColor || "#10243a")
         },
         decorationUrl: safeDecorationUrl(theme.decorationUrl)
       };
@@ -167,11 +167,11 @@
       animation: preset.animation,
       priority: preset.priority,
       colors: {
-        headerBg: "#ffffff",
-        headerBorder: "#e4eaf2",
+        headerBg: preset.colors.headerBg || "#ffffff",
+        headerBorder: preset.colors.headerBorder || "#e4eaf2",
         accent1: preset.colors.accent1,
         accent2: preset.colors.accent2,
-        greetingColor: "#10243a"
+        greetingColor: preset.colors.greetingColor || "#10243a"
       }
     };
   }
@@ -200,12 +200,16 @@
   var originalTopbarHeight = topbar ? topbar.getBoundingClientRect().height : 0;
   var style = document.createElement("style");
   style.textContent = [
-    ".site-header.festival-active{background:var(--festival-header-bg,#fff);border-bottom-color:var(--festival-header-border,#e4eaf2);transition:background-color .25s ease,border-color .25s ease}",
-    ".site-header.festival-active:after{position:absolute;inset:0;z-index:0;content:\"\";pointer-events:none;opacity:.18;background:radial-gradient(circle at 12% 35%,var(--festival-accent-1),transparent 18%),radial-gradient(circle at 86% 58%,var(--festival-accent-2),transparent 20%)}",
-    ".site-header .festival-motifs{position:absolute;z-index:0;left:50%;top:50%;width:36%;overflow:hidden;transform:translate(-50%,-50%);color:var(--festival-accent-2);font-size:1.5rem;letter-spacing:1.35rem;text-shadow:0 0 5px var(--festival-accent-1),0 0 13px var(--festival-accent-1);opacity:.76;pointer-events:none;white-space:nowrap}",
+    ".site-header.festival-active{background:var(--festival-header-bg,#fff);border-bottom:1px solid var(--festival-header-border,#e4eaf2);box-shadow:0 10px 34px rgba(8,24,45,.12);transition:background-color .25s ease,border-color .25s ease}",
+    ".site-header.festival-active:after{position:absolute;inset:0;z-index:0;content:\"\";pointer-events:none;opacity:.34;background:linear-gradient(90deg,transparent 0,rgba(247,223,163,.08) 50%,transparent 100%),radial-gradient(circle at 12% 35%,var(--festival-accent-1),transparent 13%),radial-gradient(circle at 86% 58%,var(--festival-accent-2),transparent 16%)}",
+    ".site-header[data-festival-decoration=\"sparks\"]{isolation:isolate}",
+    ".site-header[data-festival-decoration=\"sparks\"] .nav-links a:not(.btn),.site-header[data-festival-decoration=\"sparks\"] .menu-toggle{color:#fff}",
+    ".site-header[data-festival-decoration=\"sparks\"] .nav-links .active,.site-header[data-festival-decoration=\"sparks\"] .nav-links a:not(.btn):hover{color:var(--festival-accent-1)!important}",
+    ".site-header[data-festival-decoration=\"sparks\"] .brand-logo{filter:brightness(1.08) contrast(1.05)}",
+    ".site-header .festival-motifs{position:absolute;z-index:0;left:50%;top:50%;width:42%;overflow:hidden;transform:translate(-50%,-50%);color:var(--festival-accent-2);font-family:\"Manrope\",sans-serif;font-size:.82rem;font-weight:800;letter-spacing:.65rem;text-align:center;text-shadow:0 0 7px var(--festival-accent-1),0 0 18px rgba(247,223,163,.38);opacity:.9;pointer-events:none;white-space:nowrap}",
     ".site-header .festival-decoration-image{position:absolute;z-index:0;right:20%;top:50%;width:48px;height:48px;object-fit:contain;transform:translateY(-50%);opacity:.17;pointer-events:none}",
     ".site-header.festival-active .nav{position:relative;z-index:1}",
-    ".topbar.festival-active{border-bottom-color:var(--festival-accent-1)}.topbar.festival-active .topbar-left>span{color:#f2d98e;font-weight:700}",
+    ".topbar.festival-active{border-bottom:1px solid var(--festival-accent-1);background:linear-gradient(90deg,#08182d,#10243a 58%,#08182d)}.topbar.festival-active .topbar-left>span{display:inline-flex;min-height:24px;align-items:center;padding:3px 10px;color:var(--festival-greeting-color,#f7dfa3);border:1px solid rgba(247,223,163,.38);border-radius:999px;background:rgba(247,223,163,.08);font-family:\"Manrope\",sans-serif;font-size:.72rem;font-weight:800;letter-spacing:.04em;box-shadow:0 0 18px rgba(247,223,163,.08)}",
     ".site-header[data-festival-animation=\"fireworks\"] .festival-motifs{animation:sk-festival-spark 3s ease-in-out infinite}",
     ".site-header[data-festival-animation=\"sparkles\"] .festival-motifs{animation:sk-festival-spark 4s ease-in-out infinite}",
     ".site-header[data-festival-animation=\"gentle\"] .festival-motifs{animation:sk-festival-drift 8s ease-in-out infinite}",
@@ -424,6 +428,7 @@
       header.style.removeProperty("--festival-header-border");
       header.style.removeProperty("--festival-accent-1");
       header.style.removeProperty("--festival-accent-2");
+      header.style.removeProperty("--festival-greeting-color");
       motifs.textContent = "";
       if (decorationImage) decorationImage.remove();
       decorationImage = null;
@@ -432,6 +437,7 @@
         topbar.style.removeProperty("min-height");
         topbar.style.removeProperty("--festival-accent-1");
         topbar.style.removeProperty("--festival-accent-2");
+        topbar.style.removeProperty("--festival-greeting-color");
       }
       if (tagline) tagline.textContent = originalTagline;
       if (tagline) tagline.removeAttribute("aria-live");
@@ -440,10 +446,13 @@
     if (festival.slug === "new-year") launchPageFireworks();
     else stopPageFireworks();
     var colors = festival.colors || {};
-    header.style.setProperty("--festival-header-bg", safeColor(colors.headerBg, "#ffffff"));
-    header.style.setProperty("--festival-header-border", safeColor(colors.headerBorder, "#e4eaf2"));
-    header.style.setProperty("--festival-accent-1", safeColor(colors.accent1, "#c9a45c"));
-    header.style.setProperty("--festival-accent-2", safeColor(colors.accent2, "#1769aa"));
+    var isNewYear = festival.slug === "new-year";
+    header.style.setProperty("--festival-header-bg", safeColor(colors.headerBg, isNewYear ? "#08182d" : "#ffffff"));
+    header.style.setProperty("--festival-header-border", safeColor(colors.headerBorder, isNewYear ? "#d8bd75" : "#e4eaf2"));
+    header.style.setProperty("--festival-accent-1", safeColor(colors.accent1, isNewYear ? "#f7dfa3" : "#c9a45c"));
+    header.style.setProperty("--festival-accent-2", safeColor(colors.accent2, isNewYear ? "#c9a45c" : "#1769aa"));
+    header.style.setProperty("--festival-greeting-color", safeColor(colors.greetingColor, isNewYear ? "#f7dfa3" : "#10243a"));
+    if (topbar) topbar.style.setProperty("--festival-greeting-color", safeColor(colors.greetingColor, isNewYear ? "#f7dfa3" : "#10243a"));
     if (topbar) {
       topbar.style.minHeight = originalTopbarHeight + "px";
       topbar.style.setProperty("--festival-accent-1", safeColor(colors.accent1, "#c9a45c"));
@@ -452,7 +461,7 @@
     header.classList.add("festival-active");
     header.dataset.festivalDecoration = festival.decoration || "sparks";
     header.dataset.festivalAnimation = festival.animation || "none";
-    motifs.textContent = decorationText(festival.decoration);
+    motifs.textContent = isNewYear ? "✦  " + String(festival.year || istParts(festival.activeFrom).year) + "  ✦" : decorationText(festival.decoration);
     if (tagline) tagline.textContent = festival.greeting || festival.name;
     if (tagline) tagline.setAttribute("aria-live", "polite");
     if (topbar) topbar.classList.add("festival-active");

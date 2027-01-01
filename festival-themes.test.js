@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 
-const source = fs.readFileSync(path.join(__dirname, "..", "festival-themes.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "festival-themes.js"), "utf8");
 const browser = {
   window: { SK_SUPABASE_CONFIG: { url: "https://example.supabase.co" } },
   document: { querySelector: () => null },
@@ -44,6 +44,14 @@ test("New Year starts and expires at the exact IST midnight boundaries", () => {
     "Happy New Year 2027"
   );
   assert.equal(themes.resolveActiveFestival(new Date("2027-01-07T18:30:00.000Z"), [], false), null);
+});
+
+test("New Year uses a premium dark and gold preset", () => {
+  var preset = themes.getPreset("new-year");
+  assert.equal(preset.colors.headerBg, "#08182d");
+  assert.equal(preset.colors.headerBorder, "#d8bd75");
+  assert.equal(preset.colors.accent1, "#f7dfa3");
+  assert.equal(preset.colors.greetingColor, "#f7dfa3");
 });
 
 test("the highest-priority overlapping festival wins without reactivating its predecessor", () => {
