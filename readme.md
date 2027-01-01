@@ -10,6 +10,8 @@ This project preserves the existing static public website and adds a Supabase-ba
 - `portal.css`: shared portal styles
 - `festival-themes.js`: Asia/Kolkata public header theme resolver and calendar presets
 - `supabase/migrations/202612310001_festival_themes.sql`: festival calendar, Super Admin policies, and decoration storage
+- `favicon-48x48.png`, `favicon-96x96.png`, `favicon-192x192.png`, and `favicon.png`: square SK logo favicons
+- `apple-touch-icon.png` and `site.webmanifest`: mobile home-screen icon and web app icon metadata
 - `supabase/migrations/202612060001_portal.sql`: complete portal schema and RLS policies
 - `supabase/functions/admin-create-user/index.ts`: secure server-side account creation
 - `config.js`: browser-safe Supabase URL and publishable key
