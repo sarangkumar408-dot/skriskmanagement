@@ -202,16 +202,16 @@
   style.textContent = [
     ".site-header.festival-active{background:var(--festival-header-bg,#fff);border-bottom-color:var(--festival-header-border,#e4eaf2);transition:background-color .25s ease,border-color .25s ease}",
     ".site-header.festival-active:after{position:absolute;inset:0;z-index:0;content:\"\";pointer-events:none;opacity:.18;background:radial-gradient(circle at 12% 35%,var(--festival-accent-1),transparent 18%),radial-gradient(circle at 86% 58%,var(--festival-accent-2),transparent 20%)}",
-    ".site-header .festival-motifs{position:absolute;z-index:0;left:50%;top:50%;width:32%;overflow:hidden;transform:translate(-50%,-50%);color:var(--festival-accent-1);font-size:1.25rem;letter-spacing:1.5rem;opacity:.24;pointer-events:none;white-space:nowrap}",
+    ".site-header .festival-motifs{position:absolute;z-index:0;left:50%;top:50%;width:36%;overflow:hidden;transform:translate(-50%,-50%);color:var(--festival-accent-2);font-size:1.5rem;letter-spacing:1.35rem;text-shadow:0 0 5px var(--festival-accent-1),0 0 13px var(--festival-accent-1);opacity:.76;pointer-events:none;white-space:nowrap}",
     ".site-header .festival-decoration-image{position:absolute;z-index:0;right:20%;top:50%;width:48px;height:48px;object-fit:contain;transform:translateY(-50%);opacity:.17;pointer-events:none}",
     ".site-header.festival-active .nav{position:relative;z-index:1}",
-    ".topbar.festival-active{border-bottom-color:var(--festival-accent-1)}.topbar.festival-active .topbar-left>span{color:#10243a;font-weight:700}",
+    ".topbar.festival-active{border-bottom-color:var(--festival-accent-1)}.topbar.festival-active .topbar-left>span{color:#f2d98e;font-weight:700}",
     ".site-header[data-festival-animation=\"fireworks\"] .festival-motifs{animation:sk-festival-spark 3s ease-in-out infinite}",
     ".site-header[data-festival-animation=\"sparkles\"] .festival-motifs{animation:sk-festival-spark 4s ease-in-out infinite}",
     ".site-header[data-festival-animation=\"gentle\"] .festival-motifs{animation:sk-festival-drift 8s ease-in-out infinite}",
-    "@keyframes sk-festival-spark{0%,100%{opacity:.14;transform:translate(-50%,-50%) scale(.96)}50%{opacity:.38;transform:translate(-50%,-50%) scale(1.04)}}",
+    "@keyframes sk-festival-spark{0%,100%{opacity:.58;transform:translate(-50%,-50%) scale(.94)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}}",
     "@keyframes sk-festival-drift{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,calc(-50% - 3px))}}",
-    "@media(max-width:760px){.site-header .festival-motifs{left:54%;width:24%;font-size:1rem;letter-spacing:.65rem}.site-header .festival-decoration-image{right:18%;width:34px;height:34px}}",
+    "@media(max-width:760px){.site-header .festival-motifs{left:54%;width:28%;font-size:1.25rem;letter-spacing:.7rem}.site-header .festival-decoration-image{right:18%;width:34px;height:34px}}",
     "@media(prefers-reduced-motion:reduce){.site-header.festival-active,.site-header .festival-motifs{animation:none!important;transition:none!important}}"
   ].join("");
   document.head.appendChild(style);
@@ -228,6 +228,148 @@
   var refreshTimer = null;
   var boundaryTimer = null;
   var refreshInProgress = false;
+  var fireworksCanvas = null;
+  var fireworksFrame = 0;
+  var fireworksResizeHandler = null;
+  var fireworksMotionHandler = null;
+  var fireworksMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function stopPageFireworks() {
+    if (fireworksFrame) window.cancelAnimationFrame(fireworksFrame);
+    fireworksFrame = 0;
+    if (fireworksResizeHandler) window.removeEventListener("resize", fireworksResizeHandler);
+    fireworksResizeHandler = null;
+    if (fireworksMotionHandler) {
+      if (fireworksMotionQuery.removeEventListener) fireworksMotionQuery.removeEventListener("change", fireworksMotionHandler);
+      else if (fireworksMotionQuery.removeListener) fireworksMotionQuery.removeListener(fireworksMotionHandler);
+    }
+    fireworksMotionHandler = null;
+    if (fireworksCanvas) fireworksCanvas.remove();
+    fireworksCanvas = null;
+  }
+
+  function launchPageFireworks() {
+    stopPageFireworks();
+    if (fireworksMotionQuery.matches) return;
+
+    var canvas = document.createElement("canvas");
+    var context = canvas.getContext("2d");
+    if (!context) return;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.cssText = "position:fixed;inset:0;z-index:40;width:100%;height:100%;pointer-events:none";
+    document.body.appendChild(canvas);
+    fireworksCanvas = canvas;
+
+    var colors = ["#f2d98e", "#c9a45c", "#8ec5ff", "#ffffff"];
+    var bursts = [
+      { at: 80, x: 0.15, y: 0.2 },
+      { at: 650, x: 0.4, y: 0.58 },
+      { at: 1270, x: 0.7, y: 0.24 },
+      { at: 1920, x: 0.87, y: 0.66 }
+    ];
+    var particles = [];
+    var burstIndex = 0;
+    var startedAt = 0;
+    var previousFrame = 0;
+    var pixelRatio = 1;
+
+    function resizeCanvas() {
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(window.innerWidth * pixelRatio);
+      canvas.height = Math.round(window.innerHeight * pixelRatio);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    }
+
+    function addBurst(x, y) {
+      var centerX = x * window.innerWidth;
+      var centerY = y * window.innerHeight;
+      for (var i = 0; i < 24; i++) {
+        var angle = Math.PI * 2 * i / 24 + Math.random() * 0.12;
+        var speed = 65 + Math.random() * 115;
+        particles.push({
+          x: centerX, y: centerY,
+          previousX: centerX, previousY: centerY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          age: 0,
+          lifetime: 1200 + Math.random() * 650,
+          size: 2.4 + Math.random() * 3,
+          rotation: Math.random() * Math.PI,
+          spin: (Math.random() - 0.5) * 2,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    }
+
+    function drawStar(particle, alpha) {
+      var radius = particle.size * (0.55 + alpha * 0.45);
+      context.save();
+      context.translate(particle.x, particle.y);
+      context.rotate(particle.rotation);
+      context.globalAlpha = alpha;
+      context.fillStyle = particle.color;
+      context.beginPath();
+      for (var point = 0; point < 8; point++) {
+        var angle = point * Math.PI / 4;
+        var distance = point % 2 === 0 ? radius : radius * 0.28;
+        var x = Math.cos(angle) * distance;
+        var y = Math.sin(angle) * distance;
+        if (point === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+      context.closePath();
+      context.shadowBlur = 5;
+      context.shadowColor = particle.color;
+      context.fill();
+      context.restore();
+    }
+
+    function animate(time) {
+      if (!startedAt) startedAt = time;
+      var elapsed = time - startedAt;
+      var delta = previousFrame ? Math.min((time - previousFrame) / 1000, 0.05) : 0;
+      previousFrame = time;
+      while (burstIndex < bursts.length && elapsed >= bursts[burstIndex].at) {
+        addBurst(bursts[burstIndex].x, bursts[burstIndex].y);
+        burstIndex++;
+      }
+      context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      particles = particles.filter(function (particle) {
+        particle.age += delta * 1000;
+        particle.previousX = particle.x;
+        particle.previousY = particle.y;
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        particle.vy += 34 * delta;
+        particle.rotation += particle.spin * delta;
+        if (particle.age >= particle.lifetime) return false;
+        var fade = Math.min(particle.age / 120, (particle.lifetime - particle.age) / 320, 1);
+        context.save();
+        context.globalAlpha = Math.max(0, fade) * 0.38;
+        context.strokeStyle = particle.color;
+        context.lineWidth = 1.2;
+        context.beginPath();
+        context.moveTo(particle.previousX, particle.previousY);
+        context.lineTo(particle.x, particle.y);
+        context.stroke();
+        context.restore();
+        drawStar(particle, Math.max(0, fade) * 0.9);
+        return true;
+      });
+      if (elapsed < 4300 || particles.length) fireworksFrame = window.requestAnimationFrame(animate);
+      else stopPageFireworks();
+    }
+
+    resizeCanvas();
+    fireworksResizeHandler = resizeCanvas;
+    window.addEventListener("resize", fireworksResizeHandler);
+    fireworksMotionHandler = function (event) {
+      if (event.matches) stopPageFireworks();
+    };
+    if (fireworksMotionQuery.addEventListener) fireworksMotionQuery.addEventListener("change", fireworksMotionHandler);
+    else if (fireworksMotionQuery.addListener) fireworksMotionQuery.addListener(fireworksMotionHandler);
+    fireworksFrame = window.requestAnimationFrame(animate);
+  }
 
   function createClient() {
     var config = window.SK_SUPABASE_CONFIG || {};
@@ -274,6 +416,7 @@
     if (activeSignature === signature) return;
     activeSignature = signature;
     if (!festival) {
+      stopPageFireworks();
       header.classList.remove("festival-active");
       header.removeAttribute("data-festival-decoration");
       header.removeAttribute("data-festival-animation");
@@ -294,6 +437,8 @@
       if (tagline) tagline.removeAttribute("aria-live");
       return;
     }
+    if (festival.slug === "new-year") launchPageFireworks();
+    else stopPageFireworks();
     var colors = festival.colors || {};
     header.style.setProperty("--festival-header-bg", safeColor(colors.headerBg, "#ffffff"));
     header.style.setProperty("--festival-header-border", safeColor(colors.headerBorder, "#e4eaf2"));
@@ -375,5 +520,6 @@
   window.addEventListener("pagehide", function () {
     window.clearTimeout(boundaryTimer);
     window.clearInterval(refreshTimer);
+    stopPageFireworks();
   });
 })();
